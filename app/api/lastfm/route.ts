@@ -2,8 +2,6 @@ import { getRecentTracks } from '../../lib/lastfm';
 import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 import type { LastFmTrack } from '../../types';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return optionsResponse();
 }

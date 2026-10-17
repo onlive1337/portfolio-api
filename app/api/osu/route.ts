@@ -1,8 +1,6 @@
 import { getOsuData } from '../../lib/osu';
 import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return optionsResponse();
 }

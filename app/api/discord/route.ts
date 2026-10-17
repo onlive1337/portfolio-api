@@ -1,7 +1,5 @@
 import { jsonResponse, CacheControl } from '../../lib/response';
 
-export const runtime = 'edge';
-
 const DISCORD_ID = '605732226201550892';
 
 export async function GET() {

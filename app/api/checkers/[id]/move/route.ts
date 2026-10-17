@@ -4,8 +4,6 @@ import { nextJsonResponse, nextErrorResponse, corsHeaders } from '@/app/lib/resp
 import { isValidMove, applyMove, checkWinner } from '@/app/types/checkers';
 import type { MoveRequest } from '@/app/types/checkers';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -31,7 +29,8 @@ export async function POST(
       if (fetchError.code === 'PGRST116') {
         return nextErrorResponse('Game not found', 404);
       }
-      throw fetchError;
+      console.error('Failed to fetch game:', fetchError);
+      return nextErrorResponse('Failed to make move', 500);
     }
 
     if (gameData.status !== 'playing') {
@@ -73,7 +72,10 @@ export async function POST(
       .select()
       .single();
 
-    if (updateError) throw updateError;
+    if (updateError) {
+      console.error('Failed to update game:', updateError);
+      return nextErrorResponse('Failed to make move', 500);
+    }
 
     const { error: moveError } = await supabase
       .from('checkers_moves')
@@ -86,7 +88,10 @@ export async function POST(
         player: move.player
       }]);
 
-    if (moveError) throw moveError;
+    if (moveError) {
+      console.error('Failed to record move:', moveError);
+      return nextErrorResponse('Failed to make move', 500);
+    }
 
     return nextJsonResponse({
       game: updatedGame,

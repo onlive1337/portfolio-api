@@ -1,8 +1,6 @@
 import { jsonResponse, CacheControl } from '../../lib/response';
 import { validateEnv } from '../../lib/env';
 
-export const runtime = 'edge';
-
 interface HealthStatus {
   status: 'healthy' | 'degraded' | 'unhealthy';
   timestamp: string;

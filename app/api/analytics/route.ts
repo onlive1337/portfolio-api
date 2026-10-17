@@ -3,8 +3,6 @@ import { supabase } from '../../lib/supabase';
 import { nextJsonResponse, nextErrorResponse, corsHeaders } from '../../lib/response';
 import { rateLimiter, getClientIP } from '../../lib/rate-limit';
 
-export const runtime = 'edge';
-
 interface TrackVisitResult {
   views: number;
   unique_visitors: number;
@@ -39,7 +37,10 @@ export async function POST(req: Request) {
         .rpc('track_visit', { visitor_ip: ip })
         .single<TrackVisitResult>();
 
-    if (analyticsError) throw analyticsError;
+    if (analyticsError) {
+      console.error('Failed to update analytics:', analyticsError);
+      return nextErrorResponse('Failed to update analytics', 500);
+    }
 
     return nextJsonResponse({
       views: analytics.views,
@@ -59,7 +60,10 @@ export async function GET() {
         .eq('id', 1)
         .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to get analytics:', error);
+      return nextErrorResponse('Failed to get analytics', 500);
+    }
 
     return nextJsonResponse({
       views: data.views,

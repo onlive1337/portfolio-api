@@ -4,8 +4,6 @@ import { nextJsonResponse, nextErrorResponse, corsHeaders } from '@/app/lib/resp
 import { createInitialBoard } from '@/app/types/checkers';
 import type { CreateGameRequest } from '@/app/types/checkers';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -34,7 +32,7 @@ export async function POST(req: Request) {
 
     if (error) {
       console.error('Database error:', error);
-      throw error;
+      return nextErrorResponse('Failed to create game', 500);
     }
 
     return nextJsonResponse(data);

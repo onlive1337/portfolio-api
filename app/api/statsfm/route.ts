@@ -1,8 +1,6 @@
 import { getCurrentTrack } from '../../lib/statsfm';
 import { jsonResponse, optionsResponse, errorResponse, CacheControl } from '../../lib/response';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return optionsResponse();
 }

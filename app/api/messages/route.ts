@@ -4,8 +4,6 @@ import { nextJsonResponse, nextErrorResponse, corsHeaders } from '../../lib/resp
 import { rateLimiter, RateLimits, getClientIP, rateLimitHeaders } from '../../lib/rate-limit';
 import type { CreateMessageRequest, Message } from '../../types/messages';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -21,7 +19,10 @@ export async function GET() {
       .order('created_at', { ascending: false })
       .limit(50);
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to get messages:', error);
+      return nextErrorResponse('Failed to get messages', 500);
+    }
 
     return nextJsonResponse(data as Message[]);
   } catch (error) {
@@ -61,7 +62,10 @@ export async function POST(req: Request) {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to create message:', error);
+      return nextErrorResponse('Failed to create message', 500);
+    }
 
     return nextJsonResponse(data as Message, {
       headers: rateLimitHeaders(rateLimit.remaining, rateLimit.resetIn),

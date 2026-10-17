@@ -2,8 +2,6 @@ import { getNowPlaying } from '../../lib/spotify';
 import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 import type { SpotifyTrack } from '../../types';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return optionsResponse();
 }

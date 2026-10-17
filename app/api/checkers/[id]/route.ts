@@ -3,8 +3,6 @@ import { supabase } from '@/app/lib/supabase';
 import { nextJsonResponse, nextErrorResponse, corsHeaders } from '@/app/lib/response';
 import type { CheckersGameState } from '@/app/types/checkers';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -29,7 +27,8 @@ export async function GET(
       if (gameError.code === 'PGRST116') {
         return nextErrorResponse('Game not found', 404);
       }
-      throw gameError;
+      console.error('Failed to get game:', gameError);
+      return nextErrorResponse('Failed to get game', 500);
     }
 
     const { data: movesData, error: movesError } = await supabase
@@ -38,7 +37,10 @@ export async function GET(
       .eq('game_id', params.id)
       .order('created_at', { ascending: true });
 
-    if (movesError) throw movesError;
+    if (movesError) {
+      console.error('Failed to get game moves:', movesError);
+      return nextErrorResponse('Failed to get game', 500);
+    }
 
     const response: CheckersGameState = {
       game: gameData,

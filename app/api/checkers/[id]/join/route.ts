@@ -3,8 +3,6 @@ import { supabase } from '@/app/lib/supabase';
 import { nextJsonResponse, nextErrorResponse, corsHeaders } from '@/app/lib/response';
 import type { JoinGameRequest } from '@/app/types/checkers';
 
-export const runtime = 'edge';
-
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -30,7 +28,8 @@ export async function POST(
       if (fetchError.code === 'PGRST116') {
         return nextErrorResponse('Game not found', 404);
       }
-      throw fetchError;
+      console.error('Failed to fetch game:', fetchError);
+      return nextErrorResponse('Failed to join game', 500);
     }
 
     if (gameData.status !== 'waiting') {
@@ -52,7 +51,10 @@ export async function POST(
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to join game:', error);
+      return nextErrorResponse('Failed to join game', 500);
+    }
 
     return nextJsonResponse(data);
   } catch (error) {
