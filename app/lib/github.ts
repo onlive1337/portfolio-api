@@ -1,8 +1,8 @@
 import type { GithubResponse, GithubRepository } from '../types';
 import { cache, CacheTTL } from './cache';
+import { env } from './env';
 
 const CACHE_KEY = 'github_repos';
-const GITHUB_USERNAME = 'onlive1337';
 
 export async function getPinnedRepos() {
   const cached = cache.get<ReturnType<typeof formatRepos>>(CACHE_KEY);
@@ -12,7 +12,7 @@ export async function getPinnedRepos() {
 
   const query = `
     query {
-      user(login: "${GITHUB_USERNAME}") {
+      user(login: "${env.github.username}") {
         pinnedItems(first: 6, types: REPOSITORY) {
           nodes {
             ... on Repository {
@@ -52,6 +52,7 @@ export async function getPinnedRepos() {
       },
       body: JSON.stringify({ query }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!response.ok) {

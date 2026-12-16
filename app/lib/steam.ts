@@ -1,8 +1,5 @@
 import { cache, CacheTTL } from './cache';
 
-const STEAM_API_KEY = process.env.STEAM_API_KEY;
-const STEAM_ID = process.env.STEAM_ID;
-
 const RECENT_GAMES_KEY = 'steam_recent';
 
 interface SteamPlayer {
@@ -25,30 +22,36 @@ interface SteamGameResult {
 }
 
 export async function getCurrentGame(): Promise<SteamGameResult | null> {
-  if (!STEAM_API_KEY || !STEAM_ID) {
+  const apiKey = process.env.STEAM_API_KEY;
+  const steamId = process.env.STEAM_ID;
+
+  if (!apiKey || !steamId) {
     console.warn('Steam credentials not configured');
     return null;
   }
 
   try {
     const response = await fetch(
-      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${STEAM_API_KEY}&steamids=${STEAM_ID}`,
-      { cache: 'no-store' }
+      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      }
     );
-    
+
     if (!response.ok) {
       console.error(`Steam API returned status: ${response.status}`);
       return null;
     }
-    
+
     const contentType = response.headers.get('content-type');
     if (!contentType?.includes('application/json')) {
       console.error(`Steam API returned non-JSON content type: ${contentType}`);
       return null;
     }
-    
+
     const data = await response.json();
-    
+
     if (!data?.response?.players?.[0]) {
       console.warn('No player data found in Steam API response');
       return null;
@@ -70,18 +73,21 @@ export async function getCurrentGame(): Promise<SteamGameResult | null> {
       return cachedRecent;
     }
 
-    return await fetchRecentGames();
+    return await fetchRecentGames(apiKey, steamId);
   } catch (error) {
     console.error('Error fetching Steam data:', error);
     return null;
   }
 }
 
-async function fetchRecentGames(): Promise<SteamGameResult | null> {
+async function fetchRecentGames(apiKey: string, steamId: string): Promise<SteamGameResult | null> {
   try {
     const response = await fetch(
-      `https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=${STEAM_API_KEY}&steamid=${STEAM_ID}&format=json`,
-      { cache: 'no-store' }
+      `https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=${apiKey}&steamid=${steamId}&format=json`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      }
     );
 
     if (!response.ok) {

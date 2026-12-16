@@ -22,6 +22,10 @@ class MemoryCache {
   }
 
   set<T>(key: string, value: T, ttlMs: number): void {
+    if (this.cache.size > 100) {
+      this.cleanup();
+    }
+
     this.cache.set(key, {
       value,
       expiry: Date.now() + ttlMs,
@@ -56,22 +60,4 @@ export const CacheTTL = {
   SHORT: 30 * 1000,
   MEDIUM: 5 * 60 * 1000,
   LONG: 60 * 60 * 1000,
-  TOKEN_MARGIN: 5 * 60 * 1000,
 } as const;
-
-export async function withCache<T>(
-  key: string,
-  ttlMs: number,
-  fn: () => Promise<T>
-): Promise<T> {
-  const cached = cache.get<T>(key);
-  if (cached !== null) {
-    return cached;
-  }
-
-  const result = await fn();
-  cache.set(key, result, ttlMs);
-  return result;
-}
-
-

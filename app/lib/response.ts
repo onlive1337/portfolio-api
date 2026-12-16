@@ -1,5 +1,3 @@
-import { NextResponse } from 'next/server';
-
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -63,22 +61,3 @@ export function optionsResponse(): Response {
     headers: corsHeaders,
   });
 }
-
-export function nextJsonResponse<T>(
-  data: T,
-  options: { status?: number; headers?: Record<string, string> } = {}
-): NextResponse {
-  const { status = 200, headers = {} } = options;
-  return NextResponse.json(data, {
-    status,
-    headers: { ...corsHeaders, ...headers },
-  });
-}
-
-export function nextErrorResponse(
-  message: string,
-  status: number = 500
-): NextResponse {
-  return nextJsonResponse({ error: message }, { status });
-}
-

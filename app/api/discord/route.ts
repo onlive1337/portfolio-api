@@ -1,11 +1,15 @@
-import { jsonResponse, CacheControl } from '../../lib/response';
+import { env } from '../../lib/env';
+import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 
-const DISCORD_ID = '605732226201550892';
+export async function OPTIONS() {
+  return optionsResponse();
+}
 
 export async function GET() {
   try {
-    const response = await fetch(`https://api.lanyard.rest/v1/users/${DISCORD_ID}`, {
+    const response = await fetch(`https://api.lanyard.rest/v1/users/${env.discord.userId}`, {
       cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!response.ok) {
