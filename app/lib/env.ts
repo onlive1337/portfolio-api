@@ -35,6 +35,11 @@ interface EnvConfig {
   discord: {
     userId: string;
   };
+  koito: {
+    url: string;
+    publicUrl: string;
+    apiKey?: string;
+  };
 }
 
 function getEnvVar(name: string, required: boolean = true): string {
@@ -83,6 +88,11 @@ function loadConfig(): EnvConfig {
     },
     discord: {
       userId: '605732226201550892',
+    },
+    koito: {
+      url: getEnvVar('KOITO_URL', false) || 'http://koito:4110',
+      publicUrl: getEnvVar('KOITO_PUBLIC_URL', false) || 'https://music.onswix.me',
+      apiKey: getEnvVar('KOITO_API_KEY', false),
     },
   };
 }

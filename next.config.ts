@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   headers: async () => {
     return [
       {
@@ -16,7 +17,11 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Access-Control-Allow-Headers",
-            value: "Content-Type"
+            value: "Content-Type, Authorization"
+          },
+          {
+            key: "Access-Control-Max-Age",
+            value: "86400"
           }
         ]
       }

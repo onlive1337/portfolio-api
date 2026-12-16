@@ -8,6 +8,9 @@ export default function Home() {
       <h3>GET /api/spotify</h3>
       <p>Returns current playing track from Spotify</p>
 
+      <h3>GET /api/koito</h3>
+      <p>Returns current playing track from Koito</p>
+
       <h3>GET /api/lastfm</h3>
       <p>Returns current playing track from lastfm</p>
 
@@ -26,7 +29,7 @@ export default function Home() {
       <h3>GET /api/discord</h3>
       <p>Returns discord status</p>
       
-      <p>Note: This API is intended for use with https://onswix.uz</p>
+      <p>Note: This API is intended for use with https://onswix.me</p>
     </div>
   )
 }

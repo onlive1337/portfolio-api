@@ -83,3 +83,14 @@ export interface YandexTrack {
   explicit: boolean;
   platform: string;
 }
+
+export interface KoitoTrack {
+  isPlaying: boolean;
+  id?: number;
+  name?: string;
+  artist?: string;
+  albumImageUrl?: string;
+  url?: string;
+  duration?: number;
+  startedAt?: number;
+}

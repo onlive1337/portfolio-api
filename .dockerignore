@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.idea
+.env
+.env.*
+*.tsbuildinfo
+.DS_Store
