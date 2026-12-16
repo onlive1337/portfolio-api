@@ -54,8 +54,8 @@ function getEnvVar(name: string, required: boolean = true): string {
 function loadConfig(): EnvConfig {
   return {
     supabase: {
-      url: getEnvVar('NEXT_PUBLIC_SUPABASE_URL'),
-      anonKey: getEnvVar('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
+      url: getEnvVar('NEXT_PUBLIC_SUPABASE_URL', false),
+      anonKey: getEnvVar('NEXT_PUBLIC_SUPABASE_ANON_KEY', false),
       serviceKey: getEnvVar('SUPABASE_SERVICE_ROLE_KEY', false),
     },
     spotify: {
@@ -103,8 +103,9 @@ export function validateEnv(): { valid: boolean; missing: string[] } {
   const missing: string[] = [];
 
   const requiredVars = [
-    'NEXT_PUBLIC_SUPABASE_URL',
-    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'GITHUB_TOKEN',
+    'STEAM_API_KEY',
+    'STEAM_ID',
   ];
 
   for (const varName of requiredVars) {
