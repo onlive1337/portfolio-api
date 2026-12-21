@@ -34,4 +34,5 @@ export interface KoitoTrack {
   url?: string;
   duration?: number;
   startedAt?: number;
+  serverTime?: number;
 }

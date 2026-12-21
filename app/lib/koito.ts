@@ -33,10 +33,12 @@ interface ITunesSearchResult {
   trackName?: string;
   artistName?: string;
   artworkUrl100?: string;
+  trackTimeMillis?: number;
 }
 
 interface DeezerSearchResult {
   title?: string;
+  duration?: number;
   artist?: {
     name?: string;
   };
@@ -44,6 +46,11 @@ interface DeezerSearchResult {
     cover_medium?: string;
     cover_big?: string;
   };
+}
+
+interface VerifiedTrackMeta {
+  coverUrl: string | null;
+  duration?: number;
 }
 
 function stripTrailingSlash(value: string): string {
@@ -139,11 +146,11 @@ function artistsMatch(trackArtists: string[], candidateArtist?: string): boolean
   return false;
 }
 
-async function searchITunesCover(
+async function searchITunesMeta(
   trackTitle: string,
   trackArtists: string[],
   primaryArtist: string
-): Promise<string | null> {
+): Promise<VerifiedTrackMeta | null> {
   const term = encodeURIComponent([primaryArtist, trackTitle].filter(Boolean).join(' '));
   if (!term) return null;
 
@@ -166,21 +173,24 @@ async function searchITunesCover(
         stringsMatch(trackTitle, item.trackName) &&
         artistsMatch(trackArtists, item.artistName)
       ) {
-        return item.artworkUrl100.replace('100x100bb', '300x300bb');
+        return {
+          coverUrl: item.artworkUrl100.replace('100x100bb', '300x300bb'),
+          duration: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : undefined,
+        };
       }
     }
   } catch (error) {
-    console.error('Error searching iTunes cover:', error);
+    console.error('Error searching iTunes metadata:', error);
   }
 
   return null;
 }
 
-async function searchDeezerCover(
+async function searchDeezerMeta(
   trackTitle: string,
   trackArtists: string[],
   primaryArtist: string
-): Promise<string | null> {
+): Promise<VerifiedTrackMeta | null> {
   const q = encodeURIComponent([primaryArtist, trackTitle].filter(Boolean).join(' '));
   if (!q) return null;
 
@@ -204,45 +214,49 @@ async function searchDeezerCover(
         stringsMatch(trackTitle, item.title) &&
         artistsMatch(trackArtists, item.artist.name)
       ) {
-        return cover;
+        return {
+          coverUrl: cover,
+          duration: item.duration && item.duration > 0 ? Math.round(item.duration) : undefined,
+        };
       }
     }
   } catch (error) {
-    console.error('Error searching Deezer cover:', error);
+    console.error('Error searching Deezer metadata:', error);
   }
 
   return null;
 }
 
-async function findVerifiedCover(
+async function findVerifiedTrackMeta(
   trackTitle: string,
   trackArtists: string[]
-): Promise<string | null> {
+): Promise<VerifiedTrackMeta> {
   const normArtists = normalizeText(trackArtists.join(' '));
   const normTitle = normalizeText(trackTitle);
-  if (!normTitle) return null;
+  if (!normTitle) return { coverUrl: null };
 
-  const cacheKey = `koito_cover:${normArtists}|${normTitle}`;
-  const cached = cache.get<string>(cacheKey);
+  const cacheKey = `koito_meta:${normArtists}|${normTitle}`;
+  const cached = cache.get<VerifiedTrackMeta>(cacheKey);
   if (cached !== null) {
-    return cached || null;
+    return cached;
   }
 
   const primaryArtist = trackArtists[0] || '';
-  const itunesCover = await searchITunesCover(trackTitle, trackArtists, primaryArtist);
-  if (itunesCover) {
-    cache.set(cacheKey, itunesCover, CacheTTL.LONG);
-    return itunesCover;
+  const itunesMeta = await searchITunesMeta(trackTitle, trackArtists, primaryArtist);
+  if (itunesMeta) {
+    cache.set(cacheKey, itunesMeta, CacheTTL.LONG);
+    return itunesMeta;
   }
 
-  const deezerCover = await searchDeezerCover(trackTitle, trackArtists, primaryArtist);
-  if (deezerCover) {
-    cache.set(cacheKey, deezerCover, CacheTTL.LONG);
-    return deezerCover;
+  const deezerMeta = await searchDeezerMeta(trackTitle, trackArtists, primaryArtist);
+  if (deezerMeta) {
+    cache.set(cacheKey, deezerMeta, CacheTTL.LONG);
+    return deezerMeta;
   }
 
-  cache.set(cacheKey, '', CacheTTL.MEDIUM);
-  return null;
+  const miss: VerifiedTrackMeta = { coverUrl: null };
+  cache.set(cacheKey, miss, CacheTTL.MEDIUM);
+  return miss;
 }
 
 export async function getNowPlayingFromKoito(): Promise<KoitoTrack> {
@@ -279,10 +293,14 @@ export async function getNowPlayingFromKoito(): Promise<KoitoTrack> {
       .filter(Boolean);
     const artist = artistNames.join(', ');
 
-    const verifiedCover = await findVerifiedCover(data.track.title, artistNames);
+    const verifiedMeta = await findVerifiedTrackMeta(data.track.title, artistNames);
     const koitoCover = resolveAlbumImageUrl(data.track.image, publicUrl);
-    const albumImageUrl = verifiedCover || koitoCover || '';
+    const albumImageUrl = verifiedMeta.coverUrl || koitoCover || '';
     const url = data.track.id ? `${publicUrl}/track/${data.track.id}` : publicUrl;
+    const duration =
+      data.track.duration && data.track.duration > 0
+        ? data.track.duration
+        : verifiedMeta.duration;
 
     return {
       isPlaying: true,
@@ -291,8 +309,9 @@ export async function getNowPlayingFromKoito(): Promise<KoitoTrack> {
       artist,
       albumImageUrl,
       url,
-      duration: data.track.duration,
+      duration,
       startedAt: data.started_at,
+      serverTime: Math.floor(Date.now() / 1000),
     };
   } catch (error) {
     console.error('Error fetching Koito data:', error);
