@@ -1,5 +1,6 @@
 import type { KoitoTrack } from '../types';
 import { cache, CacheTTL } from './cache';
+import { artistsMatch, normalizeArtist, normalizeTitle, titlesMatch } from './track-match';
 
 const PLACEHOLDER_IMAGE_UUID = '00000000-0000-0000-0000-000000000000';
 
@@ -68,84 +69,6 @@ function resolveAlbumImageUrl(image: KoitoImageSet | null | undefined, publicUrl
   return `${publicUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
 }
 
-function normalizeText(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function tokenize(value: string): string[] {
-  const normalized = normalizeText(value);
-  return normalized ? normalized.split(' ').filter(Boolean) : [];
-}
-
-function stringsMatch(expected: string, candidate: string): boolean {
-  const a = normalizeText(expected);
-  const b = normalizeText(candidate);
-
-  if (!a || !b) {
-    return false;
-  }
-  if (a === b) {
-    return true;
-  }
-
-  const tokensA = tokenize(expected);
-  const tokensB = tokenize(candidate);
-  if (tokensA.length === 0 || tokensB.length === 0) {
-    return false;
-  }
-
-  const setB = new Set(tokensB);
-  const overlapCount = tokensA.filter((t) => setB.has(t)).length;
-  const minTokens = Math.min(tokensA.length, tokensB.length);
-  const overlapRatio = overlapCount / minTokens;
-  const allAInB = overlapCount === tokensA.length;
-
-  const shorterLength = Math.min(a.length, b.length);
-  if (shorterLength >= 3 && (b.includes(a) || a.includes(b)) && (allAInB || overlapRatio >= 0.6)) {
-    return true;
-  }
-
-  return false;
-}
-
-function splitArtistCandidates(value: string): string[] {
-  return value
-    .split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|[x×])\s*/i)
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
-function artistsMatch(trackArtists: string[], candidateArtist?: string): boolean {
-  if (!candidateArtist || trackArtists.length === 0) {
-    return false;
-  }
-
-  const joinedExpected = trackArtists.join(' ');
-  if (stringsMatch(joinedExpected, candidateArtist)) {
-    return true;
-  }
-
-  const candidateParts = splitArtistCandidates(candidateArtist);
-  for (const expected of trackArtists) {
-    if (stringsMatch(expected, candidateArtist)) {
-      return true;
-    }
-    for (const candidatePart of candidateParts) {
-      if (stringsMatch(expected, candidatePart)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
 async function searchITunesMeta(
   trackTitle: string,
   trackArtists: string[],
@@ -156,7 +79,7 @@ async function searchITunesMeta(
 
   try {
     const response = await fetch(
-      `https://itunes.apple.com/search?term=${term}&entity=song&limit=5`,
+      `https://itunes.apple.com/search?term=${term}&entity=song&limit=10`,
       {
         cache: 'no-store',
         signal: AbortSignal.timeout(4000),
@@ -170,7 +93,7 @@ async function searchITunesMeta(
         item.trackName &&
         item.artistName &&
         item.artworkUrl100 &&
-        stringsMatch(trackTitle, item.trackName) &&
+        titlesMatch(trackTitle, item.trackName) &&
         artistsMatch(trackArtists, item.artistName)
       ) {
         return {
@@ -196,7 +119,7 @@ async function searchDeezerMeta(
 
   try {
     const response = await fetch(
-      `https://api.deezer.com/search?q=${q}&limit=5`,
+      `https://api.deezer.com/search?q=${q}&limit=10`,
       {
         cache: 'no-store',
         signal: AbortSignal.timeout(4000),
@@ -211,7 +134,7 @@ async function searchDeezerMeta(
         item.title &&
         item.artist?.name &&
         cover &&
-        stringsMatch(trackTitle, item.title) &&
+        titlesMatch(trackTitle, item.title) &&
         artistsMatch(trackArtists, item.artist.name)
       ) {
         return {
@@ -231,8 +154,8 @@ async function findVerifiedTrackMeta(
   trackTitle: string,
   trackArtists: string[]
 ): Promise<VerifiedTrackMeta> {
-  const normArtists = normalizeText(trackArtists.join(' '));
-  const normTitle = normalizeText(trackTitle);
+  const normArtists = normalizeArtist(trackArtists.join(' '));
+  const normTitle = normalizeTitle(trackTitle);
   if (!normTitle) return { coverUrl: null };
 
   const cacheKey = `koito_meta:${normArtists}|${normTitle}`;
@@ -271,50 +194,44 @@ export async function getNowPlayingFromKoito(): Promise<KoitoTrack> {
     headers.Authorization = `Token ${apiKey}`;
   }
 
-  try {
-    const response = await fetch(`${koitoUrl}/apis/web/v1/now-playing`, {
-      headers,
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
+  const response = await fetch(`${koitoUrl}/apis/web/v1/now-playing`, {
+    headers,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
 
-    if (!response.ok) {
-      console.error('Koito API error:', response.status);
-      return { isPlaying: false };
-    }
+  if (!response.ok) {
+    throw new Error(`Koito API returned status ${response.status}`);
+  }
 
-    const data = (await response.json()) as KoitoNowPlayingResponse;
-    if (!data.currently_playing || !data.track?.title) {
-      return { isPlaying: false };
-    }
-
-    const artistNames = (data.track.artists ?? [])
-      .map((item) => item.name)
-      .filter(Boolean);
-    const artist = artistNames.join(', ');
-
-    const verifiedMeta = await findVerifiedTrackMeta(data.track.title, artistNames);
-    const koitoCover = resolveAlbumImageUrl(data.track.image, publicUrl);
-    const albumImageUrl = verifiedMeta.coverUrl || koitoCover || '';
-    const url = data.track.id ? `${publicUrl}/track/${data.track.id}` : publicUrl;
-    const duration =
-      data.track.duration && data.track.duration > 0
-        ? data.track.duration
-        : verifiedMeta.duration;
-
-    return {
-      isPlaying: true,
-      id: data.track.id,
-      name: data.track.title,
-      artist,
-      albumImageUrl,
-      url,
-      duration,
-      startedAt: data.started_at,
-      serverTime: Math.floor(Date.now() / 1000),
-    };
-  } catch (error) {
-    console.error('Error fetching Koito data:', error);
+  const data = (await response.json()) as KoitoNowPlayingResponse;
+  if (!data.currently_playing || !data.track?.title) {
     return { isPlaying: false };
   }
+
+  const artistNames = (data.track.artists ?? [])
+    .map((item) => item.name)
+    .filter(Boolean);
+  const artist = artistNames.join(', ');
+
+  const verifiedMeta = await findVerifiedTrackMeta(data.track.title, artistNames);
+  const koitoCover = resolveAlbumImageUrl(data.track.image, publicUrl);
+  const albumImageUrl = verifiedMeta.coverUrl || koitoCover || '';
+  const url = data.track.id ? `${publicUrl}/track/${data.track.id}` : publicUrl;
+  const duration =
+    data.track.duration && data.track.duration > 0
+      ? data.track.duration
+      : verifiedMeta.duration;
+
+  return {
+    isPlaying: true,
+    id: data.track.id,
+    name: data.track.title,
+    artist,
+    albumImageUrl,
+    url,
+    duration,
+    startedAt: data.started_at,
+    serverTime: Math.floor(Date.now() / 1000),
+  };
 }

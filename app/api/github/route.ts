@@ -1,5 +1,5 @@
 import { getPinnedRepos } from '../../lib/github';
-import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
+import { errorResponse, jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 
 export async function OPTIONS() {
   return optionsResponse();
@@ -12,6 +12,6 @@ export async function GET() {
     return jsonResponse(repos, { cache: CacheControl.LONG });
   } catch (error) {
     console.error('GitHub error:', error);
-    return jsonResponse([], { cache: CacheControl.SHORT });
+    return errorResponse('GitHub is unavailable', 502, error);
   }
 }

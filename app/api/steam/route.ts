@@ -1,5 +1,5 @@
 import { getCurrentGame } from '../../lib/steam';
-import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
+import { errorResponse, jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 
 export async function OPTIONS() {
   return optionsResponse();
@@ -15,6 +15,6 @@ export async function GET() {
     return jsonResponse(game, { cache: cacheControl });
   } catch (error) {
     console.error('Steam error:', error);
-    return jsonResponse(null, { cache: CacheControl.SHORT });
+    return errorResponse('Steam is unavailable', 502, error);
   }
 }

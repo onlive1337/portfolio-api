@@ -10,6 +10,8 @@ Backend API service for [onswix.me](https://onswix.me) providing real-time data 
 - `GET /api/steam` — current or recently played Steam game
 - `GET /api/github` — pinned GitHub repositories
 
+When an upstream service fails, the endpoint responds with `502` and `{ "error": "..." }`.
+
 ## ⚙️ Environment Variables
 
 ```env

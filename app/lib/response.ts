@@ -52,7 +52,7 @@ export function errorResponse(
     ...(process.env.NODE_ENV === 'development' && details ? { details: String(details) } : {}),
   };
 
-  return jsonResponse(errorBody, { status });
+  return jsonResponse(errorBody, { status, cache: CacheControl.NO_CACHE });
 }
 
 export function optionsResponse(): Response {

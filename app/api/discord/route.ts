@@ -1,5 +1,5 @@
 import { env } from '../../lib/env';
-import { jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
+import { errorResponse, jsonResponse, optionsResponse, CacheControl } from '../../lib/response';
 
 export async function OPTIONS() {
   return optionsResponse();
@@ -13,18 +13,18 @@ export async function GET() {
     });
 
     if (!response.ok) {
-      console.error('Lanyard API error:', response.status);
-      return jsonResponse({ status: 'offline' }, { cache: CacheControl.NO_CACHE });
+      throw new Error(`Lanyard API returned status ${response.status}`);
     }
 
     const data = await response.json();
+    const status = data?.data?.discord_status;
+    if (!status) {
+      throw new Error('Unexpected Lanyard response structure');
+    }
 
-    return jsonResponse(
-      { status: data.data?.discord_status || 'offline' },
-      { cache: CacheControl.NO_CACHE }
-    );
+    return jsonResponse({ status }, { cache: CacheControl.NO_CACHE });
   } catch (error) {
     console.error('Discord status error:', error);
-    return jsonResponse({ status: 'offline' }, { cache: CacheControl.NO_CACHE });
+    return errorResponse('Discord status is unavailable', 502, error);
   }
 }
